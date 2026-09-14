@@ -2,26 +2,22 @@
 
 module Ergane
   class ArgumentDefinition
-    attr_reader :name, :type, :description, :required, :default, :raw
+    attr_reader :name, :type, :description, :required, :default
 
     # +required+ defaults to nil, meaning "derive from the run signature";
     # pass true/false to force it.
     #
-    # +raw+ marks a positional whose value is LITERAL TEXT rather than something
-    # the CLI gets to interpret — keystrokes, a message body, a shell fragment.
-    # A leading "-" in such a value is data, not a mistyped flag, so a consumer
-    # rejecting stray flags must skip this slot. Declaring it per ARGUMENT keeps
-    # the exemption as narrow as the truth is: `input <name> <keys>` protects
-    # <name> and every extra positional, and excuses only <keys>.
-    def initialize(name, type = String, description: nil, required: nil, default: nil, raw: false)
+    # There is deliberately no way to declare an argument "literal" here. A positional whose
+    # value may begin with a dash is handled by the POSIX `--` separator at the point of USE
+    # (see Concerns::OptionHandling#parse_options), because the caller knows and a declaration
+    # only guesses -- and a declaration exempts the argument forever, including from the typos
+    # the check exists to catch.
+    def initialize(name, type = String, description: nil, required: nil, default: nil)
       @name = name.to_sym
       @type = type
       @description = description
       @required = required
       @default = default
-      @raw = raw
     end
-
-    def raw? = @raw == true
   end
 end

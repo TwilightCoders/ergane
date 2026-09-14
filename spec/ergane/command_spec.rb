@@ -328,50 +328,57 @@ RSpec.describe Ergane::Command do
     end
   end
 
-  # RAW ARGUMENTS: LITERAL TEXT THE CLI DOES NOT GET TO INTERPRET.
+  # `--` ENDS OPTION PARSING; EVERYTHING AFTER IT IS LITERAL.
   #
-  # A leading "-" in a keystroke, a message body, or a shell fragment is DATA. Declaring it
-  # per argument keeps the exemption exactly as wide as the truth: the slot itself, never the
-  # arguments around it and never the extras past it.
-  describe "raw arguments" do
+  # This replaced a declared `argument ..., raw: true`. Dale, on seeing the test example:
+  # *"What the fuck does `-abc` mean and why are we allowing pass through flags?"* -- and he
+  # was right twice. `-abc` was a synthetic example standing in for nothing real, and a
+  # per-argument declaration is the wrong shape regardless: it has to guess in advance which
+  # arguments might someday receive dash-leading text, and it then exempts them FOREVER,
+  # including from the typos the check exists to catch. `--` is stated per invocation by the
+  # caller, who knows.
+  describe "the -- separator" do
     let(:klass) do
       Class.new(Ergane::Command) do
-        self.command_name = :input
+        self.command_name = :send
+        option :choose, String
         argument :name, required: true
-        argument :keys, required: false, raw: true
-        def run(name = nil, keys = nil, *rest) = [name, keys, *rest]
+        argument :body, required: false
+        def run(name = nil, body = nil, *rest) = [name, body, *rest]
       end
     end
 
-    it "reports which declared slot is raw" do
-      expect(klass.argument_raw?(0)).to be(false)
-      expect(klass.argument_raw?(1)).to be(true)
+    it "marks the positionals after it literal" do
+      cmd = klass.new(%w[sess -- -v])
+      expect(cmd.literal_argument?(0)).to be(false)
+      expect(cmd.literal_argument?(1)).to be(true)
     end
 
-    it "is NOT raw past the declared arguments" do
-      # An extra positional is unclaimed by any declaration, so a flag there is a mistake by
-      # definition -- this is what keeps a raw argument from becoming a blanket exemption.
-      expect(klass.argument_raw?(2)).to be(false)
-      expect(klass.argument_raw?(99)).to be(false)
+    it "does NOT leave -- occupying an argument slot" do
+      # Positionals are matched by index, so a retained separator would shift every value
+      # one place and land in <body>.
+      expect(klass.new(%w[sess -- -v]).args).to eq(%w[sess -v])
     end
 
-    it "defaults to false, so declaring nothing interprets nothing differently" do
-      plain = Class.new(Ergane::Command) do
-        self.command_name = :plain
-        argument :path
-        def run(path = nil) = path
-      end
-      expect(plain.argument_raw?(0)).to be(false)
+    it "marks nothing literal when it is absent" do
+      cmd = klass.new(%w[sess hello])
+      expect(cmd.literal_argument?(0)).to be(false)
+      expect(cmd.literal_argument?(1)).to be(false)
     end
 
-    it "carries through a re-declaration" do
-      klass.argument :keys, required: false, raw: true
-      expect(klass.argument_definitions.map(&:name)).to eq(%i[name keys])
-      expect(klass.argument_raw?(1)).to be(true)
+    it "still parses the options that came BEFORE it" do
+      cmd = klass.new(%w[--choose pick sess -- -v])
+      expect(cmd.options[:choose]).to eq("pick")
+      expect(cmd.args).to eq(%w[sess -v])
     end
 
-    it "does not change how the value is parsed or coerced" do
-      expect(klass.new(%w[sess -abc]).args).to eq(%w[sess -abc])
+    it "passes a literal -- through as a value when given twice" do
+      expect(klass.new(%w[sess -- --]).args).to eq(%w[sess --])
+    end
+
+    it "covers every positional from the separator onward, not just the next one" do
+      cmd = klass.new(%w[sess -- -a -b -c])
+      expect((1..3).map { |i| cmd.literal_argument?(i) }).to eq([true, true, true])
     end
   end
 end

@@ -34,9 +34,9 @@ module Ergane
       # started reporting "Missing required argument: <name>" with <name> plainly
       # supplied. It surfaced as an unreproducible test flake (2026-09-14) because
       # it depends on whether something reloaded a command file first.
-      def argument(name, type = String, description: nil, required: nil, default: nil, raw: false)
+      def argument(name, type = String, description: nil, required: nil, default: nil)
         defn = ArgumentDefinition.new(
-          name, type, description: description, required: required, default: default, raw: raw
+          name, type, description: description, required: required, default: default
         )
         existing = argument_definitions.index { |d| d.name == defn.name }
         existing ? argument_definitions[existing] = defn : argument_definitions << defn

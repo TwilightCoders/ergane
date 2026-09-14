@@ -64,16 +64,6 @@ module Ergane
         param ? param.first == :req : false
       end
 
-      # Is the positional at +index+ declared `raw:` -- literal text the CLI does
-      # not get to interpret? A consumer that rejects dash-leading strays asks
-      # this per SLOT, so the exemption covers exactly the argument that needs it
-      # and nothing past it. An index beyond the declarations is never raw: extra
-      # positionals are unclaimed, and a flag there is a mistake by definition.
-      def argument_raw?(index)
-        defn = argument_definitions[index]
-        defn ? defn.raw? : false
-      end
-
       def inherited(subclass)
         super
         subclass.instance_variable_set(:@option_definitions, option_definitions.dup)
@@ -143,6 +133,14 @@ module Ergane
 
     def args
       @argv
+    end
+
+    # Was the positional at +index+ given after a `--` separator, marking it literal text
+    # this CLI does not get to interpret? Per INVOCATION, stated by the caller who knows --
+    # unlike a declaration, which has to guess in advance which arguments might someday
+    # receive dash-leading text and then exempts them forever, typos included.
+    def literal_argument?(index)
+      !@literal_from.nil? && index >= @literal_from
     end
 
     def run(*run_args)

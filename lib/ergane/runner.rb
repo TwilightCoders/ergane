@@ -9,6 +9,29 @@ module Ergane
       @argv = argv.dup
     end
 
+    # ONE DEFINITION OF "IS THIS A HELP / VERSION REQUEST", because there were three.
+    #
+    # Measured on claudepilot 2026-09-14, all disagreeing:
+    #
+    #   bin/claudepilot.rb  %w[--help --version -h -v]   (its own literal list)
+    #   Runner#help_requested?     --help, -h
+    #   Runner#version_requested?  --version, -V         (no -v)
+    #
+    # So `-v` passed the consumer's list, was NOT recognised here, walked the default chain to
+    # a leaf with no version DSL, and landed in OptionParser's BUILT-IN --version officer,
+    # which aborts "version unknown". And `-V`, recognised here, was not in the consumer's list,
+    # so the consumer rewrote it to `launch -V` and the stray-flag guard rejected it. Both short
+    # forms broken, in opposite directions, from the same cause.
+    #
+    # `-v` is included because OptionParser claims it for version by default: leaving it out
+    # does not free the letter, it just means something else answers and gets it wrong. A tool
+    # that wants `-v` for verbose must declare that option, which takes precedence.
+    HELP_FLAGS    = %w[--help -h].freeze
+    VERSION_FLAGS = %w[--version -v -V].freeze
+
+    def self.help_requested?(args) = args.any? { |a| HELP_FLAGS.include?(a) }
+    def self.version_requested?(args) = args.any? { |a| VERSION_FLAGS.include?(a) }
+
     def execute
       command_class, remaining, path = resolve(root, argv)
 
@@ -38,13 +61,8 @@ module Ergane
 
     private
 
-    def help_requested?(args)
-      args.include?("--help") || args.include?("-h")
-    end
-
-    def version_requested?(args)
-      args.include?("--version") || args.include?("-V")
-    end
+    def help_requested?(args) = Runner.help_requested?(args)
+    def version_requested?(args) = Runner.version_requested?(args)
 
     def resolve(command_class, args, path = [])
       path << (command_class.command_name || command_class.name || "command").to_s
