@@ -284,4 +284,94 @@ RSpec.describe Ergane::Command do
       expect(klass.new(["a", "b", "c", "d"]).args).to eq(["a", "b", "c", "d"])
     end
   end
+
+  # POSITIONALS ARE MATCHED BY INDEX, SO A DUPLICATE IS NOT A DUPLICATE -- IT IS A SHIFT.
+  #
+  # `option` has always been keyed by name; `argument` appended, so evaluating a command's
+  # class body twice (a Zeitwerk reload, a `load` in a spec) doubled the list. [name, keys]
+  # became [name, keys, name, keys], and index 2 -- a `required: true` argument -- could not
+  # be filled by any two-word invocation. `input sess -abc` reported "Missing required
+  # argument: <name>" with <name> right there. It read as an unreproducible flake because it
+  # depended on whether anything had reloaded a command file first.
+  describe "re-declaring an argument" do
+    let(:klass) do
+      Class.new(Ergane::Command) do
+        self.command_name = :send
+        argument :name, required: true
+        argument :body, required: false
+        def run(name = nil, body = nil, *rest) = [name, body, *rest]
+      end
+    end
+
+    it "replaces in place rather than appending a second copy" do
+      klass.argument :name, required: true
+      klass.argument :body, required: false
+
+      expect(klass.argument_definitions.map(&:name)).to eq(%i[name body])
+    end
+
+    it "keeps the declaration ORDER of the first appearance" do
+      # Position is the whole meaning of a positional; a re-declaration must not move it.
+      klass.argument :name, String, description: "revised"
+
+      expect(klass.argument_definitions.map(&:name)).to eq(%i[name body])
+      expect(klass.argument_definitions.first.description).to eq("revised")
+    end
+
+    it "still matches by index after a full re-evaluation of the class body" do
+      2.times do
+        klass.argument :name, required: true
+        klass.argument :body, required: false
+      end
+
+      expect(klass.new(%w[sess hello]).args).to eq(%w[sess hello])
+    end
+  end
+
+  # RAW ARGUMENTS: LITERAL TEXT THE CLI DOES NOT GET TO INTERPRET.
+  #
+  # A leading "-" in a keystroke, a message body, or a shell fragment is DATA. Declaring it
+  # per argument keeps the exemption exactly as wide as the truth: the slot itself, never the
+  # arguments around it and never the extras past it.
+  describe "raw arguments" do
+    let(:klass) do
+      Class.new(Ergane::Command) do
+        self.command_name = :input
+        argument :name, required: true
+        argument :keys, required: false, raw: true
+        def run(name = nil, keys = nil, *rest) = [name, keys, *rest]
+      end
+    end
+
+    it "reports which declared slot is raw" do
+      expect(klass.argument_raw?(0)).to be(false)
+      expect(klass.argument_raw?(1)).to be(true)
+    end
+
+    it "is NOT raw past the declared arguments" do
+      # An extra positional is unclaimed by any declaration, so a flag there is a mistake by
+      # definition -- this is what keeps a raw argument from becoming a blanket exemption.
+      expect(klass.argument_raw?(2)).to be(false)
+      expect(klass.argument_raw?(99)).to be(false)
+    end
+
+    it "defaults to false, so declaring nothing interprets nothing differently" do
+      plain = Class.new(Ergane::Command) do
+        self.command_name = :plain
+        argument :path
+        def run(path = nil) = path
+      end
+      expect(plain.argument_raw?(0)).to be(false)
+    end
+
+    it "carries through a re-declaration" do
+      klass.argument :keys, required: false, raw: true
+      expect(klass.argument_definitions.map(&:name)).to eq(%i[name keys])
+      expect(klass.argument_raw?(1)).to be(true)
+    end
+
+    it "does not change how the value is parsed or coerced" do
+      expect(klass.new(%w[sess -abc]).args).to eq(%w[sess -abc])
+    end
+  end
 end

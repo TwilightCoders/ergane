@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-09-14
+
+### Added
+- **`argument ..., raw: true`** — marks a positional whose value is literal text the CLI does not get to interpret (keystrokes, a message body, a shell fragment). A leading `-` there is data, not a mistyped flag. `Command.argument_raw?(index)` answers per slot, so a consumer rejecting stray flags can exempt exactly that argument and nothing around or past it. An index beyond the declarations is never raw.
+
+### Fixed
+- **Re-declaring an `argument` now replaces it in place instead of appending a second copy.** `option` was always keyed by name; `argument` pushed onto an Array, so any second evaluation of a command's class body (a Zeitwerk reload, a `load` in a spec) doubled every argument list. Because positionals are matched by index, `[name, keys]` became `[name, keys, name, keys]` and index 2 — a `required: true` argument — could not be filled by any two-word invocation, so `input sess -abc` reported `Missing required argument: <name>` with `<name>` plainly supplied. Declaration order of the first appearance is preserved.
+
 ## [0.2.0] - 2026-05-25
 
 ### Changed

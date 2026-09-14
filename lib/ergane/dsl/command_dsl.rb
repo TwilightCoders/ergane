@@ -22,10 +22,25 @@ module Ergane
         option(name, nil, short: short, description: description, default: false)
       end
 
-      def argument(name, type = String, description: nil, required: nil, default: nil)
-        argument_definitions << ArgumentDefinition.new(
-          name, type, description: description, required: required, default: default
+      # Declaring the same argument twice REPLACES it in place rather than
+      # appending a second copy. `option` has always been keyed by name (it
+      # writes into a Hash); `argument` pushed onto an Array, so any second
+      # evaluation of a command's class body -- a Zeitwerk reload, a `load` in a
+      # spec -- silently doubled every argument list.
+      #
+      # That is not cosmetic. Positionals are matched BY INDEX, so a doubled
+      # [name, keys] becomes [name, keys, name, keys] and index 2 is a `required:
+      # true` argument that no two-word invocation can ever fill: `input sess -abc`
+      # started reporting "Missing required argument: <name>" with <name> plainly
+      # supplied. It surfaced as an unreproducible test flake (2026-09-14) because
+      # it depends on whether something reloaded a command file first.
+      def argument(name, type = String, description: nil, required: nil, default: nil, raw: false)
+        defn = ArgumentDefinition.new(
+          name, type, description: description, required: required, default: default, raw: raw
         )
+        existing = argument_definitions.index { |d| d.name == defn.name }
+        existing ? argument_definitions[existing] = defn : argument_definitions << defn
+        defn
       end
 
       def command(name, aliases: [], &block)
