@@ -11,10 +11,11 @@ module Ergane
         names.any? ? (@aliases = names.flatten.map(&:to_sym)) : (@aliases || [])
       end
 
-      def option(name, type = nil, short: nil, description: nil, default: nil, required: false, optional: false)
+      def option(name, type = nil, short: nil, description: nil, default: nil, required: false, optional: false,
+                 repeatable: false)
         option_definitions[name.to_sym] = OptionDefinition.new(
           name, type, short: short, description: description,
-          default: default, required: required, optional: optional
+          default: default, required: required, optional: optional, repeatable: repeatable
         )
       end
 

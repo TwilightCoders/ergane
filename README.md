@@ -158,6 +158,9 @@ Starting on port 8080
 # Typed option (requires a value)
 option :env, String, short: :e, description: "Target environment", default: "staging"
 
+# Repeatable option: every occurrence, in order (--env A=1 --env B=2 → ["A=1", "B=2"])
+option :env, String, short: :e, description: "Set KEY=VALUE", repeatable: true
+
 # Boolean flag (no value, defaults to false)
 flag :verbose, short: :v, description: "Enable verbose output"
 

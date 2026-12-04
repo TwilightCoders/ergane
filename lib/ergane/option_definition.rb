@@ -4,7 +4,11 @@ module Ergane
   class OptionDefinition
     attr_reader :name, :type, :short, :description, :default, :required, :optional
 
-    def initialize(name, type = nil, short: nil, description: nil, default: nil, required: false, optional: false)
+    # +repeatable+ collects every occurrence of the option into an Array, in the order given
+    # (`--env A=1 --env B=2`). Its default is a list, an empty one unless given, and values on
+    # the command line replace the default rather than add to it. A flag has no value to repeat.
+    def initialize(name, type = nil, short: nil, description: nil, default: nil, required: false, optional: false,
+                   repeatable: false)
       @name = name.to_sym
       @type = type
       @short = short&.to_s
@@ -12,13 +16,19 @@ module Ergane
       @default = default
       @required = required
       @optional = optional
+      @repeatable = repeatable
+      raise ArgumentError, "option #{@name}: a flag cannot be repeatable; give it a type" if repeatable && boolean?
     end
+
+    def repeatable? = @repeatable
 
     def boolean?
       type.nil? || type == TrueClass || type == FalseClass
     end
 
     def default_value
+      return Array(default).dup if repeatable?
+
       boolean? ? (default.nil? ? false : default) : default
     end
 
@@ -43,7 +53,14 @@ module Ergane
       args << type if type && !boolean?
       args << description if description
 
-      parser.on(*args) { |value| store[name] = value }
+      return parser.on(*args) { |value| store[name] = value } unless repeatable?
+
+      given = false
+      parser.on(*args) do |value|
+        store[name] = [] unless given
+        given = true
+        store[name] << value
+      end
     end
   end
 end

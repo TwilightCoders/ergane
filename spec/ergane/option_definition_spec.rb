@@ -35,6 +35,23 @@ RSpec.describe Ergane::OptionDefinition do
     end
   end
 
+  describe "repeatable:" do
+    it "is refused on a flag, which has no value to repeat" do
+      expect { Ergane::OptionDefinition.new(:verbose, repeatable: true) }.to raise_error(ArgumentError, /verbose/)
+    end
+
+    it "says so in its help line instead of printing an empty default" do
+      cmd = Class.new(Ergane::Command) do
+        self.command_name = :launch
+        option :env, String, description: "Set KEY=VALUE", repeatable: true
+      end
+      help = Ergane::HelpFormatter.new(cmd).format.gsub(/\e\[[\d;]*m/, "")
+
+      expect(help).to include("Set KEY=VALUE (repeatable)")
+      expect(help).not_to include("default: []")
+    end
+  end
+
   describe "#attach" do
     it "registers the option with an OptionParser" do
       opt = Ergane::OptionDefinition.new(:env, String, short: :e, description: "Environment")

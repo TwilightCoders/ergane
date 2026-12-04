@@ -169,6 +169,36 @@ RSpec.describe Ergane::Command do
       expect(instance.args).to eq(["extra", "args"])
     end
 
+    # A flag given once per value, as `--env KEY=VALUE --env OTHER=x`. Without repeatable the
+    # second occurrence silently replaced the first.
+    describe "a repeatable option" do
+      let(:cmd_class) do
+        Class.new(Ergane::Command) do
+          self.command_name = :launch
+          option :env, String, short: :e, repeatable: true
+          option :tag, String, repeatable: true, default: ["base"]
+          define_method(:run) { |*| options }
+        end
+      end
+
+      it "collects every occurrence, in order, short and long, and leaves the rest as arguments" do
+        instance = cmd_class.new(["--env", "A=1", "name", "-e", "B=2", "--env=C=3"])
+        expect(instance.options[:env]).to eq(["A=1", "B=2", "C=3"])
+        expect(instance.args).to eq(["name"])
+      end
+
+      it "is an empty list when not given, never shared between instances" do
+        first = cmd_class.new([])
+        first.options[:env] << "leak"
+        expect(cmd_class.new([]).options[:env]).to eq([])
+      end
+
+      it "replaces a default with the values given, rather than adding to it" do
+        expect(cmd_class.new([]).options[:tag]).to eq(["base"])
+        expect(cmd_class.new(["--tag", "x"]).options[:tag]).to eq(["x"])
+      end
+    end
+
     it "runs the command" do
       instance = cmd_class.new(["-n", "Dale"])
       expect(instance.run).to eq("Hello Dale!")

@@ -72,10 +72,17 @@ module Ergane
       lines = opts.each_value.map do |opt|
         sig = opt.signature.ljust(max_width + 2)
         desc = opt.description || ""
-        default_note = opt.default_value ? " (default: #{opt.default_value})".light_black : ""
+        default_note = option_note(opt)
         "  #{sig.light_green} #{desc}#{default_note}"
       end
       section("Options", lines)
+    end
+
+    def option_note(opt)
+      return " (repeatable)".light_black if opt.repeatable? && opt.default_value.empty?
+      return " (repeatable, default: #{opt.default_value.join(', ')})".light_black if opt.repeatable?
+
+      opt.default_value ? " (default: #{opt.default_value})".light_black : ""
     end
 
     def arguments_section

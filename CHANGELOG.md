@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-03
+
+### Added
+- **`option ..., repeatable: true`** collects every occurrence of an option into an Array, in the order given: `--env A=1 -e B=2 --env=C=3` gives `["A=1", "B=2", "C=3"]`. Not given, it is an empty list, a fresh one per command instance; a `default:` is a list too, and values on the command line replace it rather than add to it. Help shows `(repeatable)`. A flag cannot be repeatable (it has no value to repeat), and declaring one raises `ArgumentError`. Before this, a second occurrence silently replaced the first.
+
 ## [0.3.0] - 2026-09-14
 
 ### Added
